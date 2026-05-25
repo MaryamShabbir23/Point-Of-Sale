@@ -12,9 +12,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
        $middleware->alias([
-            'admin'        => \App\Http\Middleware\Admin::class,
-            'user'         => \App\Http\Middleware\User::class,
-            'device.check' => \App\Http\Middleware\DeviceCheck::class,
+            'admin'          => \App\Http\Middleware\Admin::class,
+            'user'           => \App\Http\Middleware\User::class,
+            'device.check'   => \App\Http\Middleware\DeviceCheck::class,
+            'license.check'  => \App\Http\Middleware\LicenseCheck::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
