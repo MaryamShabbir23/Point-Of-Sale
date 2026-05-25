@@ -1,0 +1,68 @@
+.direction_rtl {
+    direction: rtl;
+    text-align: right;
+}
+
+.icons svg {
+    height: 20px;
+    width: 20px;
+    object-fit: contain;
+    fill: #c2c7d0;
+    margin-left: 0.8px;
+    margin-right: 3.2px;
+}
+
+.sidebar-dark-primary .nav-sidebar>.nav-item>.nav-link.active,
+.sidebar-light-primary .nav-sidebar>.nav-item>.nav-link.active {
+    background-color: black !important;
+    color: rgb(255, 255, 255);
+}
+
+/* a {
+    color: black !important;
+} */
+.card-primary.card-outline-tabs>.card-header a.active,
+.card-primary.card-outline-tabs>.card-header a.active:hover {
+    border-top: 3px solid #343a40 !important;
+}
+
+a.text-color {
+    color: black !important;
+}
+
+.btn-primary {
+    color: #fff;
+    background-color: #343a40 !important;
+    border-color: black !important;
+    box-shadow: 4px 4px 8px rgba(128, 128, 128, 0.5) !important;
+}
+
+.btn-info {
+    color: #fff;
+    background-color: #6d7a7c !important;
+    border-color: #6d7a7c !important;
+    box-shadow: none;
+}
+
+.custom-control-input:checked~.custom-control-label::before {
+    color: #fff;
+    border-color: #4c5456 !important;
+    background-color: #4c5456 !important;
+    box-shadow: none;
+}
+
+.page-item.active .page-link {
+    z-index: 3;
+    color: #fff !important;
+    background-color: #4c5456 !important;
+    border-color: #4c5456 !important;
+    box-shadow: 0 0 0 0.2rem rgba(76, 84, 86, 0.25) !important;
+}
+
+.page-link {
+    color: black !important;
+}
+
+.page-link:focus {
+    box-shadow: 0 0 0 .2rem rgba(76, 84, 86, 0.25) !important;
+}
