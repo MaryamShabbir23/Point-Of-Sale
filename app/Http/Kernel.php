@@ -68,6 +68,7 @@ class Kernel extends HttpKernel
         'admin' => \App\Http\Middleware\Admin::class,
         'user' => \App\Http\Middleware\User::class,
         'localization' => \App\Http\Middleware\Localization::class,
-        'device.check' => \App\Http\Middleware\DeviceCheck::class,
+        'device.check'  => \App\Http\Middleware\DeviceCheck::class,
+        'license.check' => \App\Http\Middleware\LicenseCheck::class,
     ];
 }

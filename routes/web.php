@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\RolesController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\PosController;
+use App\Http\Controllers\Admin\LicenseController;
 
 Route::get('/', fn() => redirect('admin/login'));
 
@@ -16,7 +17,17 @@ Route::prefix('admin')
 
     Route::match(['get', 'post'], 'login', [AdminController::class, 'login']);
 
-    Route::group(['middleware' => ['admin', 'device.check']], function () {
+    // License management routes – require admin auth but bypass license.check
+    // so the admin can access this page even when the license is invalid.
+    Route::group(['middleware' => ['admin']], function () {
+        Route::get('license',                    [LicenseController::class, 'index']);
+        Route::post('license/activate',          [LicenseController::class, 'activate']);
+        Route::post('license/regenerate',        [LicenseController::class, 'regenerate']);
+        Route::post('license/export-token',      [LicenseController::class, 'exportToken']);
+    });
+
+    // All other authenticated routes – protected by license.check
+    Route::group(['middleware' => ['admin', 'device.check', 'license.check']], function () {
 
         Route::get('dashboard', [AdminController::class, 'dashboard']);
         Route::match(['get', 'post'], 'update-password', [AdminController::class, 'updatePassword']);
