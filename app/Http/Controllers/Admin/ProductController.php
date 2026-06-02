@@ -15,9 +15,12 @@ class ProductController extends Controller
         Session::put('active_tab', 'inventory');
         Session::put('active_child_tab', 'inventory');
 
-        $products       = Product::orderBy('created_at', 'desc')->get();
-        $lowStockItems  = Product::whereColumn('stock_quantity', '<=', 'low_stock_threshold')->get();
-        $lowStockCount  = $lowStockItems->count();
+        $storeId = currentStoreId();
+        $baseQ   = $storeId ? Product::where('store_id', $storeId) : Product::query();
+
+        $products      = (clone $baseQ)->orderBy('created_at', 'desc')->get();
+        $lowStockItems = (clone $baseQ)->whereColumn('stock_quantity', '<=', 'low_stock_threshold')->get();
+        $lowStockCount = $lowStockItems->count();
 
         return view('admin.products.index', compact('products', 'lowStockItems', 'lowStockCount'));
     }
@@ -46,14 +49,15 @@ class ProductController extends Controller
                 ], 400);
             }
 
-            $product                    = new Product;
-            $product->name              = $request->name;
-            $product->barcode           = $request->barcode ?: Product::generateBarcode();
-            $product->price             = $request->price;
-            $product->cost_price        = $request->cost_price;
-            $product->stock_quantity    = $request->stock_quantity;
+            $product                      = new Product;
+            $product->store_id            = currentStoreId() ?? 1;
+            $product->name                = $request->name;
+            $product->barcode             = $request->barcode ?: Product::generateBarcode();
+            $product->price               = $request->price;
+            $product->cost_price          = $request->cost_price;
+            $product->stock_quantity      = $request->stock_quantity;
             $product->low_stock_threshold = $request->low_stock_threshold;
-            $product->is_active         = $request->has('is_active') ? 1 : 0;
+            $product->is_active           = $request->has('is_active') ? 1 : 0;
             $product->save();
 
             return response()->json([

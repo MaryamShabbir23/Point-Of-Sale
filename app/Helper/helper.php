@@ -1,6 +1,22 @@
 <?php
 
 use Illuminate\Support\Facades\Session;
+
+/**
+ * Returns the store_id to scope queries against.
+ * Super admin (id=1) uses the session-selected store (null = all stores).
+ * Regular admins are always scoped to their own store.
+ */
+function currentStoreId(): ?int
+{
+    if (Auth::guard('admin')->id() == 1) {
+        $id = Session::get('selected_store_id');
+        return $id ? (int) $id : null;
+    }
+    $storeId = Auth::guard('admin')->user()->store_id ?? null;
+    return $storeId ? (int) $storeId : null;
+}
+
 function validationErrorsToString($errArray) {
     $valArr = array();
     foreach ($errArray->toArray() as $key => $value) { 

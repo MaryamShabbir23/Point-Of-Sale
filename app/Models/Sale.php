@@ -10,6 +10,7 @@ class Sale extends Model
     use HasFactory;
 
     protected $fillable = [
+        'store_id',
         'cashier_id',
         'subtotal',
         'tax',

@@ -18,6 +18,7 @@ class Admin extends Authenticatable
         'password',
         'roles_id',
         'mobile',
+        'store_id',
         'current_device_id',
     ];
 

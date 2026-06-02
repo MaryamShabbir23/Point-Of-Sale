@@ -19,24 +19,27 @@
         <div class="container-fluid">
 
             {{-- Barcode / Search Row --}}
-            <div class="card card-primary card-outline mb-3">
-                <div class="card-body py-2">
+            <div class="card card-primary card-outline mb-3" style="overflow:visible;">
+                <div class="card-body py-2" style="overflow:visible;">
                     <div class="row align-items-center">
                         <div class="col-md-8">
-                            <div class="input-group">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text bg-primary text-white">
-                                        <i class="fas fa-barcode"></i>
-                                    </span>
+                            <div style="position:relative;">
+                                <div class="input-group">
+                                    <div class="input-group-prepend">
+                                        <span class="input-group-text bg-primary text-white">
+                                            <i class="fas fa-barcode"></i>
+                                        </span>
+                                    </div>
+                                    <input type="text" id="barcode-input" class="form-control form-control-lg"
+                                        placeholder="Type product name or scan barcode (Enter)..."
+                                        autocomplete="off" autofocus>
                                 </div>
-                                <input type="text" id="barcode-input" class="form-control form-control-lg"
-                                    placeholder="Scan barcode or type product name and press Enter..."
-                                    autocomplete="off" autofocus>
-                                <div class="input-group-append">
-                                    <button id="search-btn" class="btn btn-primary btn-lg">
-                                        <i class="fas fa-search mr-1"></i> Search
-                                    </button>
-                                </div>
+                                <ul id="pos-autocomplete-dropdown"
+                                    style="display:none; position:absolute; top:100%; left:0; right:0; z-index:1050;
+                                           background:#fff; border:1px solid #ced4da; border-top:none;
+                                           border-radius:0 0 4px 4px; max-height:300px; overflow-y:auto;
+                                           padding:0; margin:0; box-shadow:0 4px 8px rgba(0,0,0,0.12);">
+                                </ul>
                             </div>
                         </div>
                         <div class="col-md-4 text-right">
@@ -172,4 +175,23 @@
         </div>
     </div>
 </div>
+<style>
+#pos-autocomplete-dropdown li.pos-ac-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 14px;
+    cursor: pointer;
+    border-bottom: 1px solid #f0f0f0;
+    list-style: none;
+    background: #fff;
+}
+#pos-autocomplete-dropdown li.pos-ac-item:hover {
+    background: #e8f0fe;
+}
+#pos-autocomplete-dropdown li.pos-ac-disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+</style>
 @endsection

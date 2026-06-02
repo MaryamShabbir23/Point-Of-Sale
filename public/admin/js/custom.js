@@ -302,16 +302,118 @@ $(document).ready(function () {
         }
     });
 
-    // Barcode scan: Enter key fires search
-    $('#barcode-input').on('keypress', function (e) {
+    var posSearchTimer = null;
+    var posAcProducts  = [];
+
+    // Live autocomplete — fires on each keystroke (300 ms debounce)
+    $('#barcode-input').on('input', function () {
+        clearTimeout(posSearchTimer);
+        var query = $(this).val().trim();
+        if (query.length < 2) {
+            posCloseDropdown();
+            return;
+        }
+        posSearchTimer = setTimeout(function () {
+            posDoAutocomplete(query);
+        }, 300);
+    });
+
+    // Enter = barcode scanner mode: exact match, add directly without dropdown
+    $('#barcode-input').on('keydown', function (e) {
         if (e.which === 13) {
             e.preventDefault();
+            clearTimeout(posSearchTimer);
+            posCloseDropdown();
             posDoSearch();
+        }
+        if (e.which === 27) {
+            posCloseDropdown();
         }
     });
 
-    $('#search-btn').on('click', function () {
-        posDoSearch();
+    // Click outside the input/dropdown closes the dropdown
+    $(document).on('click.pos-autocomplete', function (e) {
+        if (!$(e.target).closest('#barcode-input, #pos-autocomplete-dropdown').length) {
+            posCloseDropdown();
+        }
+    });
+
+    function posDoAutocomplete(query) {
+        $.ajax({
+            headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+            type: 'GET',
+            url: base_url + '/admin/pos/autocomplete',
+            data: { query: query },
+            success: function (products) {
+                posShowDropdown(products);
+            },
+            error: function () {
+                posCloseDropdown();
+            }
+        });
+    }
+
+    function posEscapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function posShowDropdown(products) {
+        posAcProducts = products || [];
+        var dropdown  = $('#pos-autocomplete-dropdown');
+
+        if (posAcProducts.length === 0) {
+            dropdown.html(
+                '<li style="padding:10px 14px; color:#6c757d; font-style:italic; list-style:none;">' +
+                'No products found.</li>'
+            ).show();
+            return;
+        }
+
+        var html = '';
+        posAcProducts.forEach(function (p, idx) {
+            var stockBadge = p.stock_quantity > 0
+                ? '<span class="badge badge-success" style="font-size:0.72em;">' +
+                  parseInt(p.stock_quantity) + ' in stock</span>'
+                : '<span class="badge badge-danger" style="font-size:0.72em;">Out of stock</span>';
+            var barcodePart = p.barcode
+                ? ' <small class="text-muted">| ' + posEscapeHtml(p.barcode) + '</small>'
+                : '';
+            var disabled = p.stock_quantity <= 0 ? ' pos-ac-disabled' : '';
+
+            html += '<li class="pos-ac-item' + disabled + '" data-index="' + idx + '">' +
+                '<div><strong>' + posEscapeHtml(p.name) + '</strong> ' + stockBadge + barcodePart + '</div>' +
+                '<strong class="text-primary" style="white-space:nowrap; margin-left:12px;">PKR ' +
+                parseFloat(p.price).toFixed(2) + '</strong>' +
+                '</li>';
+        });
+
+        dropdown.html(html).show();
+    }
+
+    function posCloseDropdown() {
+        $('#pos-autocomplete-dropdown').hide().empty();
+        posAcProducts = [];
+        clearTimeout(posSearchTimer);
+    }
+
+    // Keep input focused when user mousedowns on a dropdown item
+    $(document).on('mousedown', '#pos-autocomplete-dropdown .pos-ac-item', function (e) {
+        e.preventDefault();
+    });
+
+    // Add to cart when item is clicked
+    $(document).on('click', '#pos-autocomplete-dropdown .pos-ac-item:not(.pos-ac-disabled)', function () {
+        var index   = parseInt($(this).data('index'));
+        var product = posAcProducts[index];
+        if (product) {
+            posAddToCart(product);
+            $('#barcode-input').val('').focus();
+            posCloseDropdown();
+        }
     });
 
     function posDoSearch() {
