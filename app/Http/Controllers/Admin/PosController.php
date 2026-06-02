@@ -30,16 +30,16 @@ class PosController extends Controller
                 return response()->json(['message' => 'Please enter a barcode or product name.'], 400);
             }
 
+            $storeId = currentStoreId();
+            $baseQ   = $storeId ? Product::where('store_id', $storeId)->where('is_active', 1)
+                                : Product::where('is_active', 1);
+
             // Exact barcode match takes priority
-            $product = Product::where('is_active', 1)
-                ->where('barcode', $query)
-                ->first();
+            $product = (clone $baseQ)->where('barcode', $query)->first();
 
             // Fall back to name search
             if (!$product) {
-                $product = Product::where('is_active', 1)
-                    ->where('name', 'like', '%' . $query . '%')
-                    ->first();
+                $product = (clone $baseQ)->where('name', 'like', '%' . $query . '%')->first();
             }
 
             if (!$product) {
@@ -58,6 +58,28 @@ class PosController extends Controller
                 'stock_quantity' => $product->stock_quantity,
             ], 200);
         }
+    }
+
+    public function autocomplete(Request $request)
+    {
+        $query = trim($request->input('query', ''));
+
+        if (strlen($query) < 1) {
+            return response()->json([]);
+        }
+
+        $storeId  = currentStoreId();
+        $products = Product::where('is_active', 1)
+            ->when($storeId, fn($q) => $q->where('store_id', $storeId))
+            ->where(function ($q) use ($query) {
+                $q->where('barcode', $query)
+                  ->orWhere('name', 'like', '%' . $query . '%');
+            })
+            ->orderByRaw('CASE WHEN barcode = ? THEN 0 ELSE 1 END', [$query])
+            ->limit(10)
+            ->get(['id', 'name', 'barcode', 'price', 'stock_quantity']);
+
+        return response()->json($products);
     }
 
     public function checkout(Request $request)
@@ -102,8 +124,11 @@ class PosController extends Controller
                 ], 400);
             }
 
-            $saleId = DB::transaction(function () use ($items, $subtotal, $total, $cashTendered, $change) {
+            $storeId = currentStoreId() ?? Auth::guard('admin')->user()->store_id ?? 1;
+
+            $saleId = DB::transaction(function () use ($items, $subtotal, $total, $cashTendered, $change, $storeId) {
                 $sale = Sale::create([
+                    'store_id'       => $storeId,
                     'cashier_id'     => Auth::guard('admin')->id(),
                     'subtotal'       => $subtotal,
                     'tax'            => 0,

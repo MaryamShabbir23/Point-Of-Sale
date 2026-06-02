@@ -23,6 +23,7 @@ class AdminPermission extends Model
     const SECTION_ROLES = 6;
     const SECTION_PRODUCTS = 7;
     const SECTION_POS      = 8;
+    const SECTION_ORDERS   = 9;
 
 
     const PRIVILEGE_NONE = 0;
@@ -58,6 +59,7 @@ class AdminPermission extends Model
             static::SECTION_ROLES     => 'ROLES',
             static::SECTION_PRODUCTS  => 'PRODUCTS',
             static::SECTION_POS       => 'POS',
+            static::SECTION_ORDERS    => 'ORDERS',
         ];
       
         return $arr;

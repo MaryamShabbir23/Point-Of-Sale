@@ -8,9 +8,8 @@ use App\Models\Admin;
 use App\Models\AdminPermission;
 use App\Models\Product;
 use App\Models\Roles;
-use App\Models\Transaction;
-use App\Models\User;
-use App\Models\RolesTranslation;
+use App\Models\Sale;
+use App\Models\Store;
 use Carbon\Carbon;
 use Auth;
 use Validator;
@@ -23,12 +22,47 @@ class AdminController extends Controller
         Session::put('active_tab', 'dashboard');
         Session::put('active_child_tab', 'dashboard');
 
-        $totalProducts  = Product::count();
-        $lowStockProducts = Product::whereColumn('stock_quantity', '<=', 'low_stock_threshold')
-                                   ->orderBy('stock_quantity')
-                                   ->get();
+        $today   = Carbon::today();
+        $storeId = currentStoreId();
 
-        return view('admin.dashboard.dashboard', compact('totalProducts', 'lowStockProducts'));
+        $productQ = $storeId ? Product::where('store_id', $storeId) : Product::query();
+        $saleQ    = $storeId ? Sale::where('store_id', $storeId)    : Sale::query();
+
+        $totalProducts    = $productQ->count();
+        $lowStockProducts = (clone $productQ)
+                                ->whereColumn('stock_quantity', '<=', 'low_stock_threshold')
+                                ->orderBy('stock_quantity')
+                                ->get();
+
+        $totalSales   = (clone $saleQ)->count();
+        $totalRevenue = (clone $saleQ)->sum('total');
+        $todaySales   = (clone $saleQ)->whereDate('created_at', $today)->count();
+        $todayRevenue = (clone $saleQ)->whereDate('created_at', $today)->sum('total');
+
+        $recentSales = (clone $saleQ)->with('cashier')
+                           ->withCount('items')
+                           ->whereDate('created_at', $today)
+                           ->latest()
+                           ->limit(10)
+                           ->get();
+
+        // Last 7 days sales chart data
+        $weeklySales = collect(range(6, 0))->map(function ($daysAgo) use ($storeId) {
+            $date = Carbon::today()->subDays($daysAgo);
+            $q    = $storeId ? Sale::where('store_id', $storeId) : Sale::query();
+            return [
+                'label'   => $date->format('D d'),
+                'revenue' => (float) (clone $q)->whereDate('created_at', $date)->sum('total'),
+                'count'   => (clone $q)->whereDate('created_at', $date)->count(),
+            ];
+        });
+
+        return view('admin.dashboard.dashboard', compact(
+            'totalProducts', 'lowStockProducts',
+            'totalSales', 'totalRevenue',
+            'todaySales', 'todayRevenue',
+            'recentSales', 'weeklySales'
+        ));
     }
 
     public function login(Request $request){
@@ -52,8 +86,18 @@ class AdminController extends Controller
 
             if(Auth::guard('admin')->attempt(['email' => $data['email'],'password' => $data['password']])){
                 $admin = Auth::guard('admin')->user();
+
+                // Block if admin's store is inactive (super admin id=1 has no store restriction)
+                if ($admin->id !== 1 && $admin->store_id) {
+                    $store = \App\Models\Store::find($admin->store_id);
+                    if (!$store || !$store->is_active) {
+                        Auth::guard('admin')->logout();
+                        return redirect()->back()->with("error_message", "Your store is inactive. Please contact the administrator.");
+                    }
+                }
+
                 $deviceId = sha1($request->userAgent() . $request->ip());
-            
+
                 // Check device restriction
                 if ($admin->current_device_id && $admin->current_device_id !== $deviceId) {
                     Auth::guard('admin')->logout();
@@ -63,10 +107,10 @@ class AdminController extends Controller
                     $admin->current_device_id = $deviceId;
                     $admin->save();
                 }
-            
+
                 // Fetch admin permissions
                (new \App\Models\AdminPermission())->getAdminPermissions($admin->id);
-                
+
                 return redirect('admin/dashboard');
             }else{
                 return redirect()->back()->with("error_message", "Invalid Email or Password!");
@@ -163,8 +207,10 @@ class AdminController extends Controller
         Session::put('active_tab', 'admin');
         Session::put('active_child_tab', 'admin');
         $moduleId = 2;
-        // Retrieve all users from the database
-        $admins = Admin::all();
+        $storeId  = currentStoreId();
+        $admins   = $storeId
+            ? Admin::where('store_id', $storeId)->get()
+            : Admin::all();
         
         // Return the view with users data
         return view('admin.manage-admin.index', ['admins' => $admins , 'moduleId' => $moduleId]);
@@ -173,9 +219,9 @@ class AdminController extends Controller
     // Display the form to create a new user
     public function create()
     {
-        $roles = Roles::where('is_active',1)->get();
-        return view('admin.manage-admin.add')->with(compact('roles'));
-    
+        $roles  = Roles::where('is_active', 1)->get();
+        $stores = Store::where('is_active', 1)->orderBy('name')->get();
+        return view('admin.manage-admin.add')->with(compact('roles', 'stores'));
     }
     
     // Store a newly created user in the database
@@ -201,17 +247,14 @@ class AdminController extends Controller
                 ], 400);
             }
     
-            // Create a new user instance
-            $admin = new Admin;
-            
-            // Assign values to user attributes
-            $admin->name = $data['name'];
-            $admin->email = $data['email'];
+            $admin           = new Admin;
+            $admin->name     = $data['name'];
+            $admin->email    = $data['email'];
             $admin->password = bcrypt($data['password']);
-            $admin->mobile = $data['mobile'];
-            $admin->roles_id = $data['roles_id']; // Store the role_id
-    
-            // Save the user record to the database
+            $admin->mobile   = $data['mobile'];
+            $admin->roles_id = $data['roles_id'];
+            $admin->store_id = !empty($data['store_id']) ? $data['store_id'] : null;
+
             $admin->save();
     
             // Create permissions for the new admin

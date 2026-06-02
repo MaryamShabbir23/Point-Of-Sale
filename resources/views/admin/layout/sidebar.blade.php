@@ -13,6 +13,36 @@
             </div>
         </div>
 
+        {{-- Store switcher – only visible to Super Admin (id=1) --}}
+        @if(Auth::guard('admin')->id() == 1)
+        @php
+            $__allStores       = \App\Models\Store::where('is_active', 1)->orderBy('name')->get();
+            $__selectedStoreId = Session::get('selected_store_id');
+        @endphp
+        <div style="padding:0 12px 10px; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:4px;">
+            <div style="font-size:0.68em; color:rgba(255,255,255,0.45); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:5px;">
+                <i class="fas fa-store mr-1"></i> Store View
+            </div>
+            <select onchange="window.location='{{ url('admin/switch-store') }}/'+this.value"
+                    style="width:100%; padding:5px 8px; border-radius:4px;
+                           border:1px solid rgba(255,255,255,0.2); background:rgba(0,0,0,0.3);
+                           color:#fff; font-size:0.88em; cursor:pointer; outline:none;">
+                <option value="0" {{ !$__selectedStoreId ? 'selected' : '' }} style="background:#2d3748; color:#fff;">All Stores</option>
+                @foreach($__allStores as $__s)
+                <option value="{{ $__s->id }}" {{ $__selectedStoreId == $__s->id ? 'selected' : '' }} style="background:#2d3748; color:#fff;">
+                    {{ $__s->name }}
+                </option>
+                @endforeach
+            </select>
+            @if($__selectedStoreId)
+            <a href="{{ url('admin/switch-store/0') }}"
+               style="font-size:0.71em; color:rgba(255,255,255,0.45); margin-top:3px; display:block; text-align:right;">
+                <i class="fas fa-times-circle mr-1"></i>Clear filter
+            </a>
+            @endif
+        </div>
+        @endif
+
         <!-- SidebarSearch Form -->
         <div class="form-inline">
             <div class="input-group" data-widget="sidebar-search">
@@ -70,6 +100,24 @@
                     <a href="{{ url('admin/products') }}" class="nav-link {{ Session::get('active_tab') == 'inventory' ? 'active' : '' }}">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20,3H4A1,1,0,0,0,3,4V8a1,1,0,0,0,1,1H4v11a1,1,0,0,0,1,1H19a1,1,0,0,0,1-1V9h0a1,1,0,0,0,1-1V4A1,1,0,0,0,20,3ZM18,19H6V9H18Zm1-12H5V5H19ZM11,11h2v6H11Z"/></svg>
                         <p>Inventory</p>
+                    </a>
+                </li>
+                @endif
+
+                @if(getModulePermission(9))
+                <li class="nav-item icons">
+                    <a href="{{ url('admin/orders') }}" class="nav-link {{ Session::get('active_tab') == 'orders' ? 'active' : '' }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19,3H5A3,3,0,0,0,2,6V18a3,3,0,0,0,3,3H19a3,3,0,0,0,3-3V6A3,3,0,0,0,19,3Zm1,15a1,1,0,0,1-1,1H5a1,1,0,0,1-1-1V6A1,1,0,0,1,5,5H19a1,1,0,0,1,1,1ZM7,8H17a1,1,0,0,1,0,2H7A1,1,0,0,1,7,8Zm0,4H17a1,1,0,0,1,0,2H7a1,1,0,0,1,0-2Zm0,4h7a1,1,0,0,1,0,2H7a1,1,0,0,1,0-2Z"/></svg>
+                        <p>Orders</p>
+                    </a>
+                </li>
+                @endif
+
+                @if(Auth::guard('admin')->id() == 1)
+                <li class="nav-item icons">
+                    <a href="{{ url('admin/stores') }}" class="nav-link {{ Session::get('active_tab') == 'stores' ? 'active' : '' }}">
+                        <i class="nav-icon fas fa-store"></i>
+                        <p>Stores</p>
                     </a>
                 </li>
                 @endif

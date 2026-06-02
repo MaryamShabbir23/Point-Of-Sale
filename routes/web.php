@@ -8,6 +8,8 @@ use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\PosController;
 use App\Http\Controllers\Admin\LicenseController;
+use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\StoreController;
 
 Route::get('/', fn() => redirect('admin/login'));
 
@@ -25,6 +27,9 @@ Route::prefix('admin')
         Route::post('license/regenerate',        [LicenseController::class, 'regenerate']);
         Route::post('license/export-token',      [LicenseController::class, 'exportToken']);
     });
+
+    // Store switcher – super admin only, no license gate needed
+    Route::get('switch-store/{storeId}', [StoreController::class, 'switchStore'])->middleware('admin');
 
     // All other authenticated routes – protected by license.check
     Route::group(['middleware' => ['admin', 'device.check', 'license.check']], function () {
@@ -65,9 +70,22 @@ Route::prefix('admin')
         Route::get('/permissions/{id}', [PermissionController::class, 'index']);
         Route::post('/permissions/update-permissions', [PermissionController::class, 'updatePermissions']);
 
+        // Orders
+        Route::get('/orders', [OrderController::class, 'index']);
+
+        // Stores (super admin only – enforced in controller)
+        Route::get('/stores',                    [StoreController::class, 'index']);
+        Route::get('stores/add',                 [StoreController::class, 'create']);
+        Route::post('stores/store',              [StoreController::class, 'store']);
+        Route::get('stores/edit/{id}',           [StoreController::class, 'edit']);
+        Route::post('stores/update',             [StoreController::class, 'update']);
+        Route::post('stores/delete',             [StoreController::class, 'destroy']);
+        Route::post('stores/change-status',      [StoreController::class, 'changeStatus']);
+
         // POS / Billing
         Route::get('/pos', [PosController::class, 'index']);
         Route::post('pos/find-product', [PosController::class, 'findProduct']);
+        Route::get('pos/autocomplete', [PosController::class, 'autocomplete']);
         Route::post('pos/checkout', [PosController::class, 'checkout']);
         Route::get('pos/receipt/{id}', [PosController::class, 'receipt']);
 
