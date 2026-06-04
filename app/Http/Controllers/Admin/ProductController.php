@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Product;
+use App\Models\ProductImage;
 use Validator;
 use Session;
 
@@ -18,7 +19,7 @@ class ProductController extends Controller
         $storeId = currentStoreId();
         $baseQ   = $storeId ? Product::where('store_id', $storeId) : Product::query();
 
-        $products      = (clone $baseQ)->orderBy('created_at', 'desc')->get();
+        $products      = (clone $baseQ)->with('primaryImage')->orderBy('created_at', 'desc')->get();
         $lowStockItems = (clone $baseQ)->whereColumn('stock_quantity', '<=', 'low_stock_threshold')->get();
         $lowStockCount = $lowStockItems->count();
 
@@ -60,6 +61,19 @@ class ProductController extends Controller
             $product->is_active           = $request->has('is_active') ? 1 : 0;
             $product->save();
 
+            if ($request->hasFile('images')) {
+                foreach ($request->file('images') as $index => $image) {
+                    $filename = time() . '_' . $index . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
+                    $image->move(public_path('uploads/products'), $filename);
+                    ProductImage::create([
+                        'product_id' => $product->id,
+                        'image_path' => 'uploads/products/' . $filename,
+                        'sort_order' => $index,
+                        'is_primary' => $index === 0,
+                    ]);
+                }
+            }
+
             return response()->json([
                 'message'  => 'Product saved successfully!',
                 'redirect' => 'product/edit/' . $product->id,
@@ -70,7 +84,7 @@ class ProductController extends Controller
     public function edit($id)
     {
         Session::put('active_tab', 'inventory');
-        $product = Product::findOrFail($id);
+        $product = Product::with('images')->findOrFail($id);
         return view('admin.products.edit', compact('product'));
     }
 
@@ -104,9 +118,46 @@ class ProductController extends Controller
                 'is_active'           => $request->has('is_active') ? 1 : 0,
             ]);
 
+            if ($request->hasFile('images')) {
+                $existingCount = $product->images()->count();
+                foreach ($request->file('images') as $index => $image) {
+                    $filename = time() . '_' . $index . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
+                    $image->move(public_path('uploads/products'), $filename);
+                    ProductImage::create([
+                        'product_id' => $product->id,
+                        'image_path' => 'uploads/products/' . $filename,
+                        'sort_order' => $existingCount + $index,
+                        'is_primary' => $existingCount === 0 && $index === 0,
+                    ]);
+                }
+            }
+
             return response()->json([
                 'message' => 'Product updated successfully!',
             ], 200);
+        }
+    }
+
+    public function deleteImage(Request $request)
+    {
+        if ($request->ajax()) {
+            $image = ProductImage::findOrFail($request->id);
+            $wasPrimary = $image->is_primary;
+            $productId  = $image->product_id;
+
+            if (file_exists(public_path($image->image_path))) {
+                unlink(public_path($image->image_path));
+            }
+            $image->delete();
+
+            if ($wasPrimary) {
+                $next = ProductImage::where('product_id', $productId)->orderBy('sort_order')->first();
+                if ($next) {
+                    $next->update(['is_primary' => true]);
+                }
+            }
+
+            return response()->json(['message' => 'Image deleted successfully!'], 200);
         }
     }
 

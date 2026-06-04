@@ -477,7 +477,7 @@ $(document).ready(function () {
         if (posCart.length === 0) return;
         var totalItems = posCart.reduce(function (s, i) { return s + i.quantity; }, 0);
         $('#modal-items-count').text(totalItems);
-        $('#modal-total').text('$' + posCalculateTotal().toFixed(2));
+        $('#modal-total').text('PKR ' + posCalculateTotal().toFixed(2));
         $('#cash-input').val('');
         $('#change-display').text('—');
         $('#change-callout').removeClass('callout-success callout-danger');

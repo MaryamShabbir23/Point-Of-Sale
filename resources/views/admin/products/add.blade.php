@@ -97,6 +97,19 @@
                                 </div>
                             </div>
 
+                            <!-- Product Images (optional) -->
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label>Product Images <small class="text-muted">(Optional — you can select multiple)</small></label>
+                                    <div class="custom-file mb-2">
+                                        <input type="file" class="custom-file-input" id="images" name="images[]"
+                                               multiple accept="image/jpeg,image/png,image/webp,image/gif">
+                                        <label class="custom-file-label" for="images">Choose images…</label>
+                                    </div>
+                                    <div id="image-preview-grid" class="row mt-2"></div>
+                                </div>
+                            </div>
+
                             <!-- Active Status -->
                             <div class="col-md-12">
                                 <div class="form-check">
@@ -122,10 +135,11 @@
 
 <script>
 $(document).ready(function () {
+
+    // Barcode generator
     $('#generateBarcodeBtn').on('click', function () {
         var btn = $(this);
         btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Generating...');
-
         $.ajax({
             headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
             type: 'POST',
@@ -135,11 +149,32 @@ $(document).ready(function () {
                 btn.prop('disabled', false).html('<i class="fas fa-barcode mr-1"></i> Generate');
             },
             error: function () {
-                errorMessage('Failed to generate barcode. Please try again.');
+                toastr.error('Failed to generate barcode.');
                 btn.prop('disabled', false).html('<i class="fas fa-barcode mr-1"></i> Generate');
             }
         });
     });
+
+    // Image preview
+    $('#images').on('change', function () {
+        var label  = $(this).next('.custom-file-label');
+        var files  = this.files;
+        label.text(files.length > 1 ? files.length + ' images selected' : (files[0] ? files[0].name : 'Choose images…'));
+        var grid = $('#image-preview-grid').empty();
+        $.each(files, function (i, file) {
+            var reader = new FileReader();
+            reader.onload = function (e) {
+                grid.append(
+                    '<div class="col-4 col-md-2 mb-2">' +
+                    '<img src="' + e.target.result + '" class="img-thumbnail" style="height:90px;width:100%;object-fit:cover;">' +
+                    (i === 0 ? '<span class="badge badge-primary d-block mt-1">Primary</span>' : '') +
+                    '</div>'
+                );
+            };
+            reader.readAsDataURL(file);
+        });
+    });
+
 });
 </script>
 @endsection
