@@ -45,6 +45,7 @@
                                     <tr>
                                         <th>#</th>
                                         <th>Product Name</th>
+                                        <th>Image</th>
                                         <th>Barcode</th>
                                         <th>Price</th>
                                         <th>Cost Price</th>
@@ -60,6 +61,16 @@
                                     <tr id="row-{{ $product->id }}">
                                         <td>{{ $product->id }}</td>
                                         <td>{{ $product->name }}</td>
+                                        <td style="width:60px;">
+                                            @if($product->primaryImage)
+                                                <img src="{{ asset($product->primaryImage->image_path) }}"
+                                                     style="width:50px;height:50px;object-fit:cover;border-radius:4px;">
+                                            @else
+                                                <div style="width:50px;height:50px;background:#f4f6f9;border-radius:4px;display:flex;align-items:center;justify-content:center;">
+                                                    <i class="fas fa-image text-muted"></i>
+                                                </div>
+                                            @endif
+                                        </td>
                                         <td>
                                             <span class="badge badge-secondary" style="font-size:0.85em;letter-spacing:1px;">
                                                 {{ $product->barcode }}

@@ -98,6 +98,7 @@ Route::prefix('admin')
         Route::post('product/delete', [ProductController::class, 'destroy']);
         Route::post('product/change-status', [ProductController::class, 'changeStatus']);
         Route::post('product/generate-barcode', [ProductController::class, 'generateBarcode']);
+        Route::post('product/delete-image',     [ProductController::class, 'deleteImage']);
     });
 });
 

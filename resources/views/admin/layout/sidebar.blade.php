@@ -121,9 +121,8 @@
                     </a>
                 </li>
                 @endif
-
+              @if(getModulePermission(3))
                 <li class="nav-header">Settings</li>
-                @if(getModulePermission(3))
                 <li class="nav-item {{ Session::get('active_tab') == 'setting' ? 'menu-open' : '' }}">
                     <a href="#" class="nav-link {{ Session::get('active_tab') == 'setting' ? 'active' : '' }}">
                         <i class="nav-icon fas fa-tachometer-alt"></i>

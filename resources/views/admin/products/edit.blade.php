@@ -118,6 +118,47 @@
                                 </div>
                             </div>
 
+                            <!-- Existing Images -->
+                            @if($product->images->count())
+                            <div class="col-md-12 mb-2">
+                                <label>Current Images</label>
+                                <div class="row" id="existing-images-grid">
+                                    @foreach($product->images as $img)
+                                    <div class="col-4 col-md-2 mb-2 text-center" id="img-wrap-{{ $img->id }}">
+                                        <div style="position:relative;">
+                                            <img src="{{ asset($img->image_path) }}"
+                                                 class="img-thumbnail"
+                                                 style="height:90px;width:100%;object-fit:cover;">
+                                            @if($img->is_primary)
+                                            <span class="badge badge-primary"
+                                                  style="position:absolute;top:4px;left:4px;font-size:0.65em;">Primary</span>
+                                            @endif
+                                            <button type="button"
+                                                    class="btn btn-danger btn-xs delete-img-btn"
+                                                    data-id="{{ $img->id }}"
+                                                    style="position:absolute;top:4px;right:4px;padding:1px 5px;">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                            @endif
+
+                            <!-- Add More Images -->
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label>{{ $product->images->count() ? 'Add More Images' : 'Product Images' }} <small class="text-muted">(Optional — you can select multiple)</small></label>
+                                    <div class="custom-file mb-2">
+                                        <input type="file" class="custom-file-input" id="images" name="images[]"
+                                               multiple accept="image/jpeg,image/png,image/webp,image/gif">
+                                        <label class="custom-file-label" for="images">Choose images…</label>
+                                    </div>
+                                    <div id="image-preview-grid" class="row mt-2"></div>
+                                </div>
+                            </div>
+
                             <!-- Active Status -->
                             <div class="col-md-12">
                                 <div class="form-check">
@@ -189,7 +230,6 @@ $(document).ready(function () {
     $('#generateBarcodeBtn').on('click', function () {
         var btn = $(this);
         btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Generating...');
-
         $.ajax({
             headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
             type: 'POST',
@@ -199,11 +239,52 @@ $(document).ready(function () {
                 btn.prop('disabled', false).html('<i class="fas fa-barcode mr-1"></i> Generate New');
             },
             error: function () {
-                errorMessage('Failed to generate barcode. Please try again.');
+                toastr.error('Failed to generate barcode.');
                 btn.prop('disabled', false).html('<i class="fas fa-barcode mr-1"></i> Generate New');
             }
         });
     });
+
+    // New image preview
+    $('#images').on('change', function () {
+        var label = $(this).next('.custom-file-label');
+        var files = this.files;
+        label.text(files.length > 1 ? files.length + ' images selected' : (files[0] ? files[0].name : 'Choose images…'));
+        var grid = $('#image-preview-grid').empty();
+        $.each(files, function (i, file) {
+            var reader = new FileReader();
+            reader.onload = function (e) {
+                grid.append(
+                    '<div class="col-4 col-md-2 mb-2">' +
+                    '<img src="' + e.target.result + '" class="img-thumbnail" style="height:90px;width:100%;object-fit:cover;">' +
+                    '</div>'
+                );
+            };
+            reader.readAsDataURL(file);
+        });
+    });
+
+    // Delete existing image
+    $(document).on('click', '.delete-img-btn', function () {
+        var btn = $(this);
+        var id  = btn.data('id');
+        if (!confirm('Remove this image?')) return;
+        btn.prop('disabled', true);
+        $.ajax({
+            url: base_url + '/admin/product/delete-image',
+            type: 'POST',
+            data: { id: id, _token: $('meta[name="csrf-token"]').attr('content') },
+            success: function (res) {
+                toastr.success(res.message);
+                $('#img-wrap-' + id).fadeOut(300, function () { $(this).remove(); });
+            },
+            error: function (xhr) {
+                toastr.error(xhr.responseJSON ? xhr.responseJSON.message : 'Failed to delete image.');
+                btn.prop('disabled', false);
+            }
+        });
+    });
+
 });
 </script>
 @endsection
