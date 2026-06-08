@@ -3,24 +3,40 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Http\Requests\Admin\StoreProductRequest;
+use App\Http\Requests\Admin\UpdateProductRequest;
 use App\Models\Product;
 use App\Models\ProductImage;
-use Validator;
+use App\Repositories\Contracts\ProductRepositoryInterface;
+use App\Services\ProductService;
+use App\Services\StoreContextService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Session;
 
 class ProductController extends Controller
 {
+    public function __construct(
+        private ProductService             $productService,
+        private ProductRepositoryInterface $productRepository,
+        private StoreContextService        $storeContext,
+    ) {}
+
     public function index()
     {
         Session::put('active_tab', 'inventory');
         Session::put('active_child_tab', 'inventory');
 
-        $storeId = currentStoreId();
-        $baseQ   = $storeId ? Product::where('store_id', $storeId) : Product::query();
+        $storeId = $this->storeContext->currentStoreId();
 
-        $products      = (clone $baseQ)->with('primaryImage')->orderBy('created_at', 'desc')->get();
-        $lowStockItems = (clone $baseQ)->whereColumn('stock_quantity', '<=', 'low_stock_threshold')->get();
+        $products      = $storeId
+            ? $this->productRepository->allForStore($storeId)
+            : \App\Models\Product::with('primaryImage', 'category')->orderBy('name')->get();
+
+        $lowStockItems = $storeId
+            ? $this->productRepository->lowStockForStore($storeId)
+            : \App\Models\Product::whereColumn('stock_quantity', '<=', 'low_stock_threshold')
+                ->orderBy('stock_quantity')->get();
         $lowStockCount = $lowStockItems->count();
 
         return view('admin.products.index', compact('products', 'lowStockItems', 'lowStockCount'));
@@ -32,166 +48,84 @@ class ProductController extends Controller
         return view('admin.products.add');
     }
 
-    public function store(Request $request)
+    public function store(StoreProductRequest $request): JsonResponse
     {
-        if ($request->isMethod('post') && $request->ajax()) {
-            $validator = Validator::make($request->all(), [
-                'name'                => 'required|string|max:255',
-                'barcode'             => 'nullable|string|max:100|unique:products,barcode',
-                'price'               => 'required|numeric|min:0',
-                'cost_price'          => 'required|numeric|min:0',
-                'stock_quantity'      => 'required|integer|min:0',
-                'low_stock_threshold' => 'required|integer|min:0',
-            ]);
+        $storeId = $this->storeContext->currentStoreId() ?? 1;
 
-            if ($validator->fails()) {
-                return response()->json([
-                    'message' => validationErrorsToString($validator->errors()),
-                ], 400);
-            }
+        $product = $this->productService->create(
+            array_merge($request->validated(), [
+                'store_id'  => $storeId,
+                'is_active' => $request->has('is_active') ? 1 : 0,
+            ]),
+            $request->file('images', [])
+        );
 
-            $product                      = new Product;
-            $product->store_id            = currentStoreId() ?? 1;
-            $product->name                = $request->name;
-            $product->barcode             = $request->barcode ?: Product::generateBarcode();
-            $product->price               = $request->price;
-            $product->cost_price          = $request->cost_price;
-            $product->stock_quantity      = $request->stock_quantity;
-            $product->low_stock_threshold = $request->low_stock_threshold;
-            $product->is_active           = $request->has('is_active') ? 1 : 0;
-            $product->save();
-
-            if ($request->hasFile('images')) {
-                foreach ($request->file('images') as $index => $image) {
-                    $filename = time() . '_' . $index . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
-                    $image->move(public_path('uploads/products'), $filename);
-                    ProductImage::create([
-                        'product_id' => $product->id,
-                        'image_path' => 'uploads/products/' . $filename,
-                        'sort_order' => $index,
-                        'is_primary' => $index === 0,
-                    ]);
-                }
-            }
-
-            return response()->json([
-                'message'  => 'Product saved successfully!',
-                'redirect' => 'product/edit/' . $product->id,
-            ], 200);
-        }
+        return response()->json([
+            'message'  => 'Product saved successfully!',
+            'redirect' => 'product/edit/' . $product->id,
+        ]);
     }
 
-    public function edit($id)
+    public function edit(int $id)
     {
         Session::put('active_tab', 'inventory');
-        $product = Product::with('images')->findOrFail($id);
+        $product = Product::with('images')->find($id);
+        if (!$product) {
+            return redirect('admin/products')->with('error_message', 'Product not found.');
+        }
         return view('admin.products.edit', compact('product'));
     }
 
-    public function update(Request $request)
+    public function update(UpdateProductRequest $request): JsonResponse
     {
-        if ($request->isMethod('post') && $request->ajax()) {
-            $product = Product::findOrFail($request->id);
+        $product = Product::findOrFail($request->input('id'));
 
-            $validator = Validator::make($request->all(), [
-                'name'                => 'required|string|max:255',
-                'barcode'             => 'nullable|string|max:100|unique:products,barcode,' . $product->id,
-                'price'               => 'required|numeric|min:0',
-                'cost_price'          => 'required|numeric|min:0',
-                'stock_quantity'      => 'required|integer|min:0',
-                'low_stock_threshold' => 'required|integer|min:0',
-            ]);
+        $this->productService->update(
+            $product,
+            array_merge($request->validated(), [
+                'is_active' => $request->has('is_active') ? 1 : 0,
+            ]),
+            $request->file('images', [])
+        );
 
-            if ($validator->fails()) {
-                return response()->json([
-                    'message' => validationErrorsToString($validator->errors()),
-                ], 400);
-            }
-
-            $product->update([
-                'name'                => $request->name,
-                'barcode'             => $request->barcode ?: $product->barcode,
-                'price'               => $request->price,
-                'cost_price'          => $request->cost_price,
-                'stock_quantity'      => $request->stock_quantity,
-                'low_stock_threshold' => $request->low_stock_threshold,
-                'is_active'           => $request->has('is_active') ? 1 : 0,
-            ]);
-
-            if ($request->hasFile('images')) {
-                $existingCount = $product->images()->count();
-                foreach ($request->file('images') as $index => $image) {
-                    $filename = time() . '_' . $index . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
-                    $image->move(public_path('uploads/products'), $filename);
-                    ProductImage::create([
-                        'product_id' => $product->id,
-                        'image_path' => 'uploads/products/' . $filename,
-                        'sort_order' => $existingCount + $index,
-                        'is_primary' => $existingCount === 0 && $index === 0,
-                    ]);
-                }
-            }
-
-            return response()->json([
-                'message' => 'Product updated successfully!',
-            ], 200);
-        }
+        return response()->json(['message' => 'Product updated successfully!']);
     }
 
-    public function deleteImage(Request $request)
+    public function deleteImage(Request $request): JsonResponse
     {
-        if ($request->ajax()) {
-            $image = ProductImage::findOrFail($request->id);
-            $wasPrimary = $image->is_primary;
-            $productId  = $image->product_id;
+        if (!$request->ajax()) abort(400);
 
-            if (file_exists(public_path($image->image_path))) {
-                unlink(public_path($image->image_path));
-            }
-            $image->delete();
+        $image = ProductImage::findOrFail($request->id);
+        $this->productService->deleteImage($image);
 
-            if ($wasPrimary) {
-                $next = ProductImage::where('product_id', $productId)->orderBy('sort_order')->first();
-                if ($next) {
-                    $next->update(['is_primary' => true]);
-                }
-            }
-
-            return response()->json(['message' => 'Image deleted successfully!'], 200);
-        }
+        return response()->json(['message' => 'Image deleted successfully!']);
     }
 
-    public function destroy(Request $request)
+    public function destroy(Request $request): JsonResponse
     {
-        if ($request->ajax()) {
-            $product = Product::findOrFail($request->id);
-            $product->delete();
+        if (!$request->ajax()) abort(400);
 
-            return response()->json([
-                'message' => 'Deleted successfully!',
-            ], 200);
-        }
+        $product = Product::findOrFail($request->id);
+        $this->productService->delete($product);
+
+        return response()->json(['message' => 'Deleted successfully!']);
     }
 
-    public function changeStatus(Request $request)
+    public function changeStatus(Request $request): JsonResponse
     {
-        if ($request->ajax()) {
-            $product           = Product::findOrFail($request->id);
-            $product->is_active = !$product->is_active;
-            $product->save();
+        if (!$request->ajax()) abort(400);
 
-            return response()->json([
-                'message' => 'Status updated successfully!',
-            ], 200);
-        }
+        $product            = Product::findOrFail($request->id);
+        $product->is_active = !$product->is_active;
+        $product->save();
+
+        return response()->json(['message' => 'Status updated successfully!']);
     }
 
-    public function generateBarcode(Request $request)
+    public function generateBarcode(Request $request): JsonResponse
     {
-        if ($request->ajax()) {
-            return response()->json([
-                'barcode' => Product::generateBarcode(),
-            ], 200);
-        }
+        if (!$request->ajax()) abort(400);
+
+        return response()->json(['barcode' => Product::generateBarcode()]);
     }
 }

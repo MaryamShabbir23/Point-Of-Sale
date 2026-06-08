@@ -13,8 +13,8 @@
             </div>
         </div>
 
-        {{-- Store switcher – only visible to Super Admin (id=1) --}}
-        @if(Auth::guard('admin')->id() == 1)
+        {{-- Store switcher – only visible to Super Admin --}}
+        @if(Auth::guard('admin')->user()?->is_super_admin)
         @php
             $__allStores       = \App\Models\Store::where('is_active', 1)->orderBy('name')->get();
             $__selectedStoreId = Session::get('selected_store_id');
@@ -77,6 +77,76 @@
                     </a>
                 </li>
                 @endif
+                @if(getModulePermission(7))
+                <li class="nav-item icons {{ in_array(Session::get('active_tab'), ['inventory','categories']) ? 'menu-open' : '' }}">
+                    <a href="#" class="nav-link {{ in_array(Session::get('active_tab'), ['inventory','categories']) ? 'active' : '' }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20,3H4A1,1,0,0,0,3,4V8a1,1,0,0,0,1,1H4v11a1,1,0,0,0,1,1H19a1,1,0,0,0,1-1V9h0a1,1,0,0,0,1-1V4A1,1,0,0,0,20,3ZM18,19H6V9H18Zm1-12H5V5H19ZM11,11h2v6H11Z"/></svg>
+                        <p>Inventory <i class="right fas fa-angle-left"></i></p>
+                    </a>
+                    <ul class="nav nav-treeview">
+                        <li class="nav-item">
+                            <a href="{{ url('admin/products') }}" class="nav-link {{ Session::get('active_tab') == 'inventory' ? 'active' : '' }}">
+                                <i class="far fa-circle nav-icon"></i><p>Products</p>
+                            </a>
+                        </li>
+                        <!-- @if(getModulePermission(10))
+                        <li class="nav-item">
+                            <a href="{{ url('admin/categories') }}" class="nav-link {{ Session::get('active_tab') == 'categories' ? 'active' : '' }}">
+                                <i class="far fa-circle nav-icon"></i><p>Categories</p>
+                            </a>
+                        </li>
+                        @endif -->
+                    </ul>
+                </li>
+                @endif
+                @if(getModulePermission(13))
+                <li class="nav-item icons {{ in_array(Session::get('active_tab'), ['purchases','suppliers']) ? 'menu-open' : '' }}">
+                    <a href="#" class="nav-link {{ in_array(Session::get('active_tab'), ['purchases','suppliers']) ? 'active' : '' }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96C5 16.1 6.9 18 9 18h12v-2H9.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63H19c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0023.46 5H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                        <p>Purchases <i class="right fas fa-angle-left"></i></p>
+                    </a>
+                    <ul class="nav nav-treeview">
+                        <li class="nav-item">
+                            <a href="{{ url('admin/purchases') }}" class="nav-link {{ Session::get('active_tab') == 'purchases' ? 'active' : '' }}">
+                                <i class="far fa-circle nav-icon"></i><p>Purchase Orders</p>
+                            </a>
+                        </li>
+                        @if(getModulePermission(12))
+                        <li class="nav-item">
+                            <a href="{{ url('admin/suppliers') }}" class="nav-link {{ Session::get('active_tab') == 'suppliers' ? 'active' : '' }}">
+                                <i class="far fa-circle nav-icon"></i><p>Suppliers</p>
+                            </a>
+                        </li>
+                        @endif
+                    </ul>
+                </li>
+                @endif
+               @if(getModulePermission(9))
+                <li class="nav-item icons">
+                    <a href="{{ url('admin/orders') }}" class="nav-link {{ Session::get('active_tab') == 'orders' ? 'active' : '' }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19,3H5A3,3,0,0,0,2,6V18a3,3,0,0,0,3,3H19a3,3,0,0,0,3-3V6A3,3,0,0,0,19,3Zm1,15a1,1,0,0,1-1,1H5a1,1,0,0,1-1-1V6A1,1,0,0,1,5,5H19a1,1,0,0,1,1,1ZM7,8H17a1,1,0,0,1,0,2H7A1,1,0,0,1,7,8Zm0,4H17a1,1,0,0,1,0,2H7a1,1,0,0,1,0-2Zm0,4h7a1,1,0,0,1,0,2H7a1,1,0,0,1,0-2Z"/></svg>
+                        <p>Orders</p>
+                    </a>
+                </li>
+                @endif
+                <!-- @if(getModulePermission(11))
+                <li class="nav-item icons">
+                    <a href="{{ url('admin/customers') }}" class="nav-link {{ Session::get('active_tab') == 'customers' ? 'active' : '' }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+                        <p>Customers</p>
+                    </a>
+                </li>
+                @endif -->
+                @if(getModulePermission(14))
+                <li class="nav-item icons">
+                    <a href="{{ url('admin/expenses') }}" class="nav-link {{ Session::get('active_tab') == 'expenses' ? 'active' : '' }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
+                        <p>Expenses</p>
+                    </a>
+                </li>
+                @endif
+
+               
                 @if(getModulePermission(2))
                 <li class="nav-item icons">
                     <a href="{{ url('admin/manage-admin') }}" class="nav-link {{ Session::get('active_tab') == 'admin' ? 'active' : '' }}">
@@ -94,26 +164,7 @@
                     </a>
                 </li>
                 @endif
-
-                @if(getModulePermission(7))
-                <li class="nav-item icons">
-                    <a href="{{ url('admin/products') }}" class="nav-link {{ Session::get('active_tab') == 'inventory' ? 'active' : '' }}">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20,3H4A1,1,0,0,0,3,4V8a1,1,0,0,0,1,1H4v11a1,1,0,0,0,1,1H19a1,1,0,0,0,1-1V9h0a1,1,0,0,0,1-1V4A1,1,0,0,0,20,3ZM18,19H6V9H18Zm1-12H5V5H19ZM11,11h2v6H11Z"/></svg>
-                        <p>Inventory</p>
-                    </a>
-                </li>
-                @endif
-
-                @if(getModulePermission(9))
-                <li class="nav-item icons">
-                    <a href="{{ url('admin/orders') }}" class="nav-link {{ Session::get('active_tab') == 'orders' ? 'active' : '' }}">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19,3H5A3,3,0,0,0,2,6V18a3,3,0,0,0,3,3H19a3,3,0,0,0,3-3V6A3,3,0,0,0,19,3Zm1,15a1,1,0,0,1-1,1H5a1,1,0,0,1-1-1V6A1,1,0,0,1,5,5H19a1,1,0,0,1,1,1ZM7,8H17a1,1,0,0,1,0,2H7A1,1,0,0,1,7,8Zm0,4H17a1,1,0,0,1,0,2H7a1,1,0,0,1,0-2Zm0,4h7a1,1,0,0,1,0,2H7a1,1,0,0,1,0-2Z"/></svg>
-                        <p>Orders</p>
-                    </a>
-                </li>
-                @endif
-
-                @if(Auth::guard('admin')->id() == 1)
+                @if(Auth::guard('admin')->user()?->is_super_admin)
                 <li class="nav-item icons">
                     <a href="{{ url('admin/stores') }}" class="nav-link {{ Session::get('active_tab') == 'stores' ? 'active' : '' }}">
                         <i class="nav-icon fas fa-store"></i>
@@ -121,6 +172,19 @@
                     </a>
                 </li>
                 @endif
+              {{-- License – super admin only. Routes bypass license.check so
+                   the link works even when the license is invalid. --}}
+              @if(Auth::guard('admin')->user()?->is_super_admin)
+                <li class="nav-item icons">
+                    <a href="{{ url('admin/license') }}" class="nav-link {{ Session::get('active_tab') == 'license' ? 'active' : '' }}">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                            <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 4a3 3 0 0 1 0 6 3 3 0 0 1 0-6zm0 14c-2 0-3.78-.9-5-2.3.36-1.57 3.08-2.7 5-2.7s4.64 1.13 5 2.7C15.78 18.1 14 19 12 19z"/>
+                        </svg>
+                        <p>License</p>
+                    </a>
+                </li>
+              @endif
+
               @if(getModulePermission(3))
                 <li class="nav-header">Settings</li>
                 <li class="nav-item {{ Session::get('active_tab') == 'setting' ? 'menu-open' : '' }}">
@@ -148,7 +212,12 @@
                             </a>
                         </li>
                         @endif
-                       
+                        <li class="nav-item">
+                            <a href="{{ url('admin/tax-settings') }}" class="nav-link {{ Session::get('active_child_tab') == 'tax-settings' ? 'active' : '' }}">
+                                <i class="far fa-circle nav-icon"></i>
+                                <p>Tax Settings</p>
+                            </a>
+                        </li>
                     </ul>
                 </li>
 @endif

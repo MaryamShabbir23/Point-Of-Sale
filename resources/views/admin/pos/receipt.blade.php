@@ -85,10 +85,23 @@
             <span>Subtotal</span>
             <span>PKR {{ number_format($sale->subtotal, 2) }}</span>
         </div>
-        <div>
-            <span>Tax</span>
-            <span>PKR 0.00</span>
+        @if($sale->discount_amount > 0)
+        <div style="color:#dc3545;">
+            <span>
+                Discount
+                @if($sale->discount_type === 'percent')
+                    ({{ number_format($sale->discount_amount / $sale->subtotal * 100, 1) }}%)
+                @endif
+            </span>
+            <span>- PKR {{ number_format($sale->discount_amount, 2) }}</span>
         </div>
+        @endif
+        @if($sale->tax > 0)
+        <div>
+            <span>Tax @if($sale->store?->defaultTax?->is_inclusive)(Incl.)@endif</span>
+            <span>PKR {{ number_format($sale->tax, 2) }}</span>
+        </div>
+        @endif
         <div class="grand-total">
             <span>TOTAL</span>
             <span>PKR {{ number_format($sale->total, 2) }}</span>

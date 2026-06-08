@@ -184,8 +184,57 @@ function posUpdateQty(productId, qty) {
     posRenderCart();
 }
 
-function posCalculateTotal() {
+var POS_MAX_DISCOUNT = 20000;
+
+function posCalculateSubtotal() {
     return posCart.reduce(function (sum, item) { return sum + item.subtotal; }, 0);
+}
+
+function posGetDiscount(subtotal) {
+    var type  = $('#discount-type').val() || 'fixed';
+    var value = parseFloat($('#discount-value').val()) || 0;
+    var amount = 0;
+
+    if (type === 'percent') {
+        amount = subtotal * value / 100;
+    } else {
+        amount = value;
+    }
+
+    // cap at max discount and at subtotal
+    amount = Math.min(amount, POS_MAX_DISCOUNT, subtotal);
+    return parseFloat(amount.toFixed(2));
+}
+
+function posCalculateTax(base) {
+    var rate      = (typeof window.posTaxRate      !== 'undefined') ? window.posTaxRate      : 0;
+    var inclusive = (typeof window.posTaxInclusive !== 'undefined') ? window.posTaxInclusive : false;
+
+    if (rate === 0) return 0;
+
+    if (inclusive) {
+        // Tax is already baked into the price — extract it
+        // tax = base × rate / (100 + rate)
+        return parseFloat((base * rate / (100 + rate)).toFixed(2));
+    } else {
+        // Exclusive — tax is added on top
+        return parseFloat((base * rate / 100).toFixed(2));
+    }
+}
+
+function posCalculateTotal() {
+    var sub       = posCalculateSubtotal();
+    var discount  = posGetDiscount(sub);
+    var taxBase   = parseFloat((sub - discount).toFixed(2));
+    var inclusive = (typeof window.posTaxInclusive !== 'undefined') ? window.posTaxInclusive : false;
+
+    if (inclusive) {
+        // For inclusive tax the total does NOT change — tax is already inside
+        return taxBase;
+    }
+
+    var tax = posCalculateTax(taxBase);
+    return parseFloat((taxBase + tax).toFixed(2));
 }
 
 function posRenderCart() {
@@ -202,6 +251,9 @@ function posRenderCart() {
         $('#cart-count').text(0);
         $('#summary-items').text(0);
         $('#summary-subtotal').text('PKR 0.00');
+        $('#summary-discount').text('- PKR 0.00');
+        $('#discount-row').hide();
+        $('#summary-tax').text('PKR 0.00');
         $('#cart-total').text('PKR 0.00');
         $('#pay-btn').prop('disabled', true);
         return;
@@ -239,12 +291,20 @@ function posRenderCart() {
         tbody.append(row);
     });
 
-    var total      = posCalculateTotal();
+    var subtotal   = posCalculateSubtotal();
+    var discount   = posGetDiscount(subtotal);
+    var taxBase    = parseFloat((subtotal - discount).toFixed(2));
+    var inclusive  = (typeof window.posTaxInclusive !== 'undefined') ? window.posTaxInclusive : false;
+    var tax        = posCalculateTax(taxBase);
+    var total      = inclusive ? taxBase : parseFloat((taxBase + tax).toFixed(2));
     var totalItems = posCart.reduce(function (s, i) { return s + i.quantity; }, 0);
 
     $('#cart-count').text(totalItems);
     $('#summary-items').text(totalItems);
-    $('#summary-subtotal').text('PKR ' + total.toFixed(2));
+    $('#summary-subtotal').text('PKR ' + subtotal.toFixed(2));
+    $('#summary-discount').text('- PKR ' + discount.toFixed(2));
+    $('#discount-row').toggle(discount > 0);
+    $('#summary-tax').text('PKR ' + tax.toFixed(2));
     $('#cart-total').text('PKR ' + total.toFixed(2));
     $('#pay-btn').prop('disabled', false);
 
@@ -472,12 +532,43 @@ $(document).ready(function () {
         }
     });
 
+    // Recalculate when discount inputs change
+    $(document).on('input change', '#discount-type, #discount-value', function () {
+        var value = parseFloat($('#discount-value').val()) || 0;
+        // Enforce max on percent (max 100%) and fixed (max 20000)
+        if ($('#discount-type').val() === 'fixed' && value > POS_MAX_DISCOUNT) {
+            $('#discount-value').val(POS_MAX_DISCOUNT);
+        }
+        if ($('#discount-type').val() === 'percent' && value > 100) {
+            $('#discount-value').val(100);
+        }
+        if (posCart.length > 0) posRenderCart();
+    });
+
+    $('#clear-discount').on('click', function () {
+        $('#discount-value').val('');
+        if (posCart.length > 0) posRenderCart();
+    });
+
     // Open payment modal
     $('#pay-btn').on('click', function () {
         if (posCart.length === 0) return;
+
+        var subtotal   = posCalculateSubtotal();
+        var discount   = posGetDiscount(subtotal);
+        var taxBase    = parseFloat((subtotal - discount).toFixed(2));
+        var inclusive  = (typeof window.posTaxInclusive !== 'undefined') ? window.posTaxInclusive : false;
+        var tax        = posCalculateTax(taxBase);
+        var total      = inclusive ? taxBase : parseFloat((taxBase + tax).toFixed(2));
         var totalItems = posCart.reduce(function (s, i) { return s + i.quantity; }, 0);
+
         $('#modal-items-count').text(totalItems);
-        $('#modal-total').text('PKR ' + posCalculateTotal().toFixed(2));
+        $('#modal-subtotal').text('PKR ' + subtotal.toFixed(2));
+        $('#modal-discount').text('- PKR ' + discount.toFixed(2));
+        $('#modal-discount-row').toggle(discount > 0);
+        $('#modal-tax').text(inclusive ? 'PKR ' + tax.toFixed(2) + ' (incl.)' : 'PKR ' + tax.toFixed(2));
+        $('#modal-tax-row').toggle(tax > 0);
+        $('#modal-total').text('PKR ' + total.toFixed(2));
         $('#cash-input').val('');
         $('#change-display').text('—');
         $('#change-callout').removeClass('callout-success callout-danger');
@@ -511,6 +602,10 @@ $(document).ready(function () {
             return;
         }
 
+        var subtotal       = posCalculateSubtotal();
+        var discountAmount = posGetDiscount(subtotal);
+        var discountType   = $('#discount-type').val();
+
         var items = posCart.map(function (item) {
             return { product_id: item.product_id, quantity: item.quantity };
         });
@@ -522,7 +617,12 @@ $(document).ready(function () {
             headers     : { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
             type        : 'POST',
             url         : base_url + '/admin/pos/checkout',
-            data        : JSON.stringify({ items: items, cash_tendered: cash }),
+            data        : JSON.stringify({
+                items           : items,
+                cash_tendered   : cash,
+                discount_type   : discountAmount > 0 ? discountType : null,
+                discount_amount : discountAmount,
+            }),
             contentType : 'application/json',
             success     : function (result) {
                 $('#pay-modal').modal('hide');
@@ -531,8 +631,9 @@ $(document).ready(function () {
                 // Open receipt in new tab
                 window.open(base_url + '/admin/pos/receipt/' + result.sale_id, '_blank');
 
-                // Reset cart
+                // Reset cart and discount
                 posCart = [];
+                $('#discount-value').val('');
                 posRenderCart();
                 $('#barcode-input').focus();
 

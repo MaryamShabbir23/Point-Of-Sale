@@ -4,9 +4,7 @@
     <section class="content-header">
         <div class="container-fluid">
             <div class="row mb-2">
-                <div class="col-sm-6">
-                    <h1>Edit User</h1>
-                </div>
+                <div class="col-sm-6"><h1>Edit User</h1></div>
                 <div class="col-sm-6">
                     <a href="{{ url('admin/users') }}" class="btn btn-secondary float-right">
                         <i class="fas fa-arrow-left mr-1"></i> Back to Users
@@ -24,7 +22,7 @@
                     <span class="float-right"><small class="text-muted">ID: #{{ $user->id }}</small></span>
                 </div>
 
-                <form class="form" action="{{ url('admin/user/update') }}" method="post" onsubmit="return false;" enctype="multipart/form-data">
+                <form class="form" action="{{ url('admin/user/update') }}" method="post" onsubmit="return false;">
                     @csrf
                     <input type="hidden" name="id" value="{{ $user->id }}">
 
@@ -33,15 +31,8 @@
 
                             <div class="col-md-6">
                                 <div class="form-group">
-                                    <label>First Name <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control" name="firstname" value="{{ $user->firstname }}">
-                                </div>
-                            </div>
-
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label>Last Name</label>
-                                    <input type="text" class="form-control" name="lastname" value="{{ $user->lastname }}">
+                                    <label>Name <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" name="name" value="{{ $user->name }}">
                                 </div>
                             </div>
 
@@ -49,13 +40,6 @@
                                 <div class="form-group">
                                     <label>Email <span class="text-danger">*</span></label>
                                     <input type="email" class="form-control" name="email" value="{{ $user->email }}">
-                                </div>
-                            </div>
-
-                            <div class="col-md-6">
-                                <div class="form-group">
-                                    <label>Phone No</label>
-                                    <input type="text" class="form-control" name="phone_no" value="{{ $user->phone_no }}">
                                 </div>
                             </div>
 

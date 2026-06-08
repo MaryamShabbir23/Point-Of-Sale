@@ -52,7 +52,7 @@
                       <div class="btn-group btn-group-sm">
                       @if(getModulePermission(2,'write'))
                         <a href="{{ url('admin/manage-admin/edit/'.$admin->id)}}" class="btn btn-info"><i class="fas fa-edit" data-toggle="tooltip" title="Edit"></i></a>
-                        @if($admin->id != 1)
+                        @if(!$admin->is_super_admin)
                         <a href="javascript:void(0);" class="btn btn-danger delete" data-module="manage-admin" data-id="{{ $admin->id }}"><i class="fas fa-trash" data-toggle="tooltip" title="Delete"></i></a>
                         <a href="{{ url('admin/permissions/'.$admin->id)}}" class="btn btn-secondary"><i class="fas fa-check-double" data-toggle="tooltip" title="Permission"></i></a>
                         @endif

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\DeviceFingerprintService;
+use App\Services\StoreContextService;
 use Illuminate\Http\Request;
 use App\Models\Admin;
 use App\Models\AdminPermission;
@@ -18,12 +20,16 @@ use Session;
 
 class AdminController extends Controller
 {
+    public function __construct(
+        private DeviceFingerprintService $fingerprint,
+        private StoreContextService      $storeContext,
+    ) {}
     public function dashboard(){
         Session::put('active_tab', 'dashboard');
         Session::put('active_child_tab', 'dashboard');
 
         $today   = Carbon::today();
-        $storeId = currentStoreId();
+        $storeId = $this->storeContext->currentStoreId();
 
         $productQ = $storeId ? Product::where('store_id', $storeId) : Product::query();
         $saleQ    = $storeId ? Sale::where('store_id', $storeId)    : Sale::query();
@@ -87,8 +93,8 @@ class AdminController extends Controller
             if(Auth::guard('admin')->attempt(['email' => $data['email'],'password' => $data['password']])){
                 $admin = Auth::guard('admin')->user();
 
-                // Block if admin's store is inactive (super admin id=1 has no store restriction)
-                if ($admin->id !== 1 && $admin->store_id) {
+                // Block if admin's store is inactive (super admin has no store restriction)
+                if (!$admin->is_super_admin && $admin->store_id) {
                     $store = \App\Models\Store::find($admin->store_id);
                     if (!$store || !$store->is_active) {
                         Auth::guard('admin')->logout();
@@ -96,14 +102,13 @@ class AdminController extends Controller
                     }
                 }
 
-                $deviceId = sha1($request->userAgent() . $request->ip());
+                $deviceId = $this->fingerprint->generate($request);
 
                 // Check device restriction
-                if ($admin->current_device_id && $admin->current_device_id !== $deviceId) {
+                if ($admin->current_device_id && !$this->fingerprint->matches($admin->current_device_id, $request)) {
                     Auth::guard('admin')->logout();
                     return redirect()->back()->with("error_message", "You are already logged in on another device.");
                 } else {
-                    // Set current device ID
                     $admin->current_device_id = $deviceId;
                     $admin->save();
                 }
@@ -234,7 +239,7 @@ class AdminController extends Controller
             $validator = Validator::make($request->all(), 
             [
                 'name' => 'required',
-                'email' => 'required|email|unique:users',
+                'email' => 'required|email|unique:admins,email',
                 'password' => 'required',
                 'mobile' => 'required|numeric',
                 'roles_id' => 'required|exists:roles,id', // Ensure role_id is valid
@@ -280,14 +285,14 @@ class AdminController extends Controller
     }
     
 
-    // Display the form to edit an existing user
     public function edit($id)
     {
-        // Find the user by ID
         $admin = Admin::find($id);
-        $roles = Roles::where('is_active',1)->get();
-        // Return the view with user data
-        return view('admin.manage-admin.edit', compact('admin' , 'roles'));
+        if (!$admin) {
+            return redirect('admin/manage-admin')->with('error_message', 'Admin not found.');
+        }
+        $roles = Roles::where('is_active', 1)->get();
+        return view('admin.manage-admin.edit', compact('admin', 'roles'));
     }
     
     // Update the specified user in the database

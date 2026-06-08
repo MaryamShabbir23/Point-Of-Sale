@@ -3,173 +3,119 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use App\Models\Product;
+use App\Http\Requests\Admin\CheckoutRequest;
 use App\Models\Sale;
-use App\Models\SaleItem;
-use Auth;
+use App\Models\TaxSetting;
+use App\Repositories\Contracts\ProductRepositoryInterface;
+use App\Services\SaleService;
+use App\Services\StoreContextService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Session;
-use Validator;
 
 class PosController extends Controller
 {
+    public function __construct(
+        private SaleService                $saleService,
+        private ProductRepositoryInterface $productRepository,
+        private StoreContextService        $storeContext,
+    ) {}
+
     public function index()
     {
         Session::put('active_tab', 'pos');
         Session::put('active_child_tab', 'pos');
-        return view('admin.pos.index');
+
+        $storeId    = $this->storeContext->currentStoreId();
+        $taxSetting = $storeId
+            ? TaxSetting::where('store_id', $storeId)->where('is_default', true)->where('is_active', true)->first()
+            : null;
+
+        $taxRate      = $taxSetting ? (float) $taxSetting->rate : 0.0;
+        $taxName      = $taxSetting ? $taxSetting->name : 'No Tax';
+        $taxInclusive = $taxSetting ? (bool) $taxSetting->is_inclusive : false;
+
+        return view('admin.pos.index', compact('taxRate', 'taxName', 'taxInclusive'));
     }
 
-    public function findProduct(Request $request)
+    public function findProduct(Request $request): JsonResponse
     {
-        if ($request->ajax()) {
-            $query = trim($request->input('query', ''));
+        if (!$request->ajax()) abort(400);
 
-            if ($query === '') {
-                return response()->json(['message' => 'Please enter a barcode or product name.'], 400);
-            }
-
-            $storeId = currentStoreId();
-            $baseQ   = $storeId ? Product::where('store_id', $storeId)->where('is_active', 1)
-                                : Product::where('is_active', 1);
-
-            // Exact barcode match takes priority
-            $product = (clone $baseQ)->where('barcode', $query)->first();
-
-            // Fall back to name search
-            if (!$product) {
-                $product = (clone $baseQ)->where('name', 'like', '%' . $query . '%')->first();
-            }
-
-            if (!$product) {
-                return response()->json(['message' => 'Product not found.'], 404);
-            }
-
-            if ($product->stock_quantity <= 0) {
-                return response()->json(['message' => '"' . $product->name . '" is out of stock.'], 400);
-            }
-
-            return response()->json([
-                'id'             => $product->id,
-                'name'           => $product->name,
-                'barcode'        => $product->barcode,
-                'price'          => (float) $product->price,
-                'stock_quantity' => $product->stock_quantity,
-            ], 200);
+        $query = trim($request->input('query', ''));
+        if ($query === '') {
+            return response()->json(['message' => 'Please enter a barcode or product name.'], 400);
         }
+
+        $storeId = $this->storeContext->currentStoreId();
+        $product = $this->productRepository->findByBarcode($query, $storeId);
+
+        if (!$product) {
+            $results = $this->productRepository->search($query, $storeId, 1);
+            $product = $results->first();
+        }
+
+        if (!$product) {
+            return response()->json(['message' => 'Product not found.'], 404);
+        }
+
+        if ($product->stock_quantity <= 0) {
+            return response()->json(['message' => '"' . $product->name . '" is out of stock.'], 400);
+        }
+
+        return response()->json([
+            'id'             => $product->id,
+            'name'           => $product->name,
+            'barcode'        => $product->barcode,
+            'price'          => (float) $product->price,
+            'stock_quantity' => $product->stock_quantity,
+        ]);
     }
 
-    public function autocomplete(Request $request)
+    public function autocomplete(Request $request): JsonResponse
     {
         $query = trim($request->input('query', ''));
+        if (strlen($query) < 1) return response()->json([]);
 
-        if (strlen($query) < 1) {
-            return response()->json([]);
-        }
-
-        $storeId  = currentStoreId();
-        $products = Product::where('is_active', 1)
-            ->when($storeId, fn($q) => $q->where('store_id', $storeId))
-            ->where(function ($q) use ($query) {
-                $q->where('barcode', $query)
-                  ->orWhere('name', 'like', '%' . $query . '%');
-            })
-            ->orderByRaw('CASE WHEN barcode = ? THEN 0 ELSE 1 END', [$query])
-            ->limit(10)
-            ->get(['id', 'name', 'barcode', 'price', 'stock_quantity']);
+        $storeId  = $this->storeContext->currentStoreId();
+        $products = $this->productRepository->search($query, $storeId, 10);
 
         return response()->json($products);
     }
 
-    public function checkout(Request $request)
+    public function checkout(CheckoutRequest $request): JsonResponse
     {
-        if ($request->ajax()) {
-            $data = $request->all();
+        if (!$request->ajax()) abort(400);
 
-            $validator = Validator::make($data, [
-                'items'                   => 'required|array|min:1',
-                'items.*.product_id'      => 'required|integer|exists:products,id',
-                'items.*.quantity'        => 'required|integer|min:1',
-                'cash_tendered'           => 'required|numeric|min:0',
-            ]);
+        $storeId = $this->storeContext->currentStoreId()
+            ?? $this->storeContext->currentAdmin()?->store_id
+            ?? 1;
 
-            if ($validator->fails()) {
-                return response()->json([
-                    'message' => validationErrorsToString($validator->errors()),
-                ], 400);
-            }
-
-            $items        = $data['items'];
-            $cashTendered = (float) $data['cash_tendered'];
-            $subtotal     = 0;
-
-            // Pre-validate stock for all items before touching the DB
-            foreach ($items as $item) {
-                $product = Product::find($item['product_id']);
-                if ($product->stock_quantity < $item['quantity']) {
-                    return response()->json([
-                        'message' => 'Insufficient stock for "' . $product->name . '". Available: ' . $product->stock_quantity,
-                    ], 400);
-                }
-                $subtotal += $product->price * $item['quantity'];
-            }
-
-            $total  = round($subtotal, 2);
-            $change = round($cashTendered - $total, 2);
-
-            if ($cashTendered < $total) {
-                return response()->json([
-                    'message' => 'Cash tendered ($' . number_format($cashTendered, 2) . ') is less than total ($' . number_format($total, 2) . ').',
-                ], 400);
-            }
-
-            $storeId = currentStoreId() ?? Auth::guard('admin')->user()->store_id ?? 1;
-
-            $saleId = DB::transaction(function () use ($items, $subtotal, $total, $cashTendered, $change, $storeId) {
-                $sale = Sale::create([
-                    'store_id'       => $storeId,
-                    'cashier_id'     => Auth::guard('admin')->id(),
-                    'subtotal'       => $subtotal,
-                    'tax'            => 0,
-                    'total'          => $total,
-                    'payment_method' => 'cash',
-                    'cash_tendered'  => $cashTendered,
-                    'change_amount'  => $change,
-                ]);
-
-                foreach ($items as $item) {
-                    $product = Product::find($item['product_id']);
-
-                    SaleItem::create([
-                        'sale_id'      => $sale->id,
-                        'product_id'   => $product->id,
-                        'product_name' => $product->name,
-                        'barcode'      => $product->barcode,
-                        'quantity'     => $item['quantity'],
-                        'unit_price'   => $product->price,
-                        'cost_price'   => $product->cost_price,
-                        'subtotal'     => round($product->price * $item['quantity'], 2),
-                    ]);
-
-                    // Deduct stock
-                    $product->decrement('stock_quantity', $item['quantity']);
-                }
-
-                return $sale->id;
-            });
+        try {
+            $sale = $this->saleService->checkout(
+                items:          $request->input('items'),
+                cashTendered:   (float) $request->input('cash_tendered'),
+                storeId:        (int) $storeId,
+                customerId:     $request->input('customer_id'),
+                discountType:   (string) ($request->input('discount_type') ?? ''),
+                discountAmount: (float) ($request->input('discount_amount') ?? 0),
+            );
 
             return response()->json([
                 'message' => 'Sale completed successfully!',
-                'sale_id' => $saleId,
-                'change'  => $change,
-            ], 200);
+                'sale_id' => $sale->id,
+                'change'  => $sale->change_amount,
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 400);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
         }
     }
 
-    public function receipt($id)
+    public function receipt(int $id)
     {
-        $sale = Sale::with(['items', 'cashier'])->findOrFail($id);
+        $sale = Sale::with(['items', 'cashier', 'customer'])->findOrFail($id);
         return view('admin.pos.receipt', compact('sale'));
     }
 }

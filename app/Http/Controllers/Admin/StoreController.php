@@ -12,9 +12,6 @@ class StoreController extends Controller
 {
     public function index()
     {
-        if (auth()->guard('admin')->id() != 1) {
-            abort(403);
-        }
 
         Session::put('active_tab', 'stores');
 
@@ -25,7 +22,7 @@ class StoreController extends Controller
 
     public function create()
     {
-        if (auth()->guard('admin')->id() != 1) abort(403);
+
 
         Session::put('active_tab', 'stores');
         return view('admin.stores.add');
@@ -33,7 +30,7 @@ class StoreController extends Controller
 
     public function store(Request $request)
     {
-        if (auth()->guard('admin')->id() != 1) abort(403);
+
 
         if ($request->isMethod('post') && $request->ajax()) {
             $validator = Validator::make($request->all(), [
@@ -66,17 +63,17 @@ class StoreController extends Controller
 
     public function edit($id)
     {
-        if (auth()->guard('admin')->id() != 1) abort(403);
-
         Session::put('active_tab', 'stores');
-        $store = Store::findOrFail($id);
-
+        $store = Store::find($id);
+        if (!$store) {
+            return redirect('admin/stores')->with('error_message', 'Store not found.');
+        }
         return view('admin.stores.edit', compact('store'));
     }
 
     public function update(Request $request)
     {
-        if (auth()->guard('admin')->id() != 1) abort(403);
+
 
         if ($request->isMethod('post') && $request->ajax()) {
             $store = Store::findOrFail($request->id);
@@ -102,7 +99,6 @@ class StoreController extends Controller
                 'is_active' => $request->has('is_active') ? 1 : 0,
             ]);
 
-            // Update session name if this is the currently selected store
             if (Session::get('selected_store_id') == $store->id) {
                 Session::put('selected_store_name', $store->name);
             }
@@ -113,13 +109,13 @@ class StoreController extends Controller
 
     public function destroy(Request $request)
     {
-        if (auth()->guard('admin')->id() != 1) abort(403);
+
 
         if ($request->ajax()) {
             $store = Store::findOrFail($request->id);
 
-            if ($store->id == 1) {
-                return response()->json(['message' => 'The Main Store cannot be deleted.'], 400);
+            if ($store->is_default) {
+                return response()->json(['message' => 'The default store cannot be deleted.'], 400);
             }
 
             $store->delete();
@@ -135,14 +131,13 @@ class StoreController extends Controller
 
     public function changeStatus(Request $request)
     {
-        if (auth()->guard('admin')->id() != 1) abort(403);
+
 
         if ($request->ajax()) {
             $store = Store::findOrFail($request->id);
             $store->is_active = !$store->is_active;
             $store->save();
 
-            // If the store was just deactivated and super admin currently has it selected, clear it
             if (!$store->is_active && Session::get('selected_store_id') == $store->id) {
                 Session::forget('selected_store_id');
                 Session::forget('selected_store_name');
@@ -154,7 +149,7 @@ class StoreController extends Controller
 
     public function switchStore($storeId)
     {
-        if (auth()->guard('admin')->id() != 1) abort(403);
+        if (!auth()->guard('admin')->user()?->is_super_admin) abort(403);
 
         if ((int) $storeId === 0) {
             Session::forget('selected_store_id');

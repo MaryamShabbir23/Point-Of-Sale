@@ -4,9 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Models\Language;
 use App\Models\Roles;
-use App\Models\RolesTranslation;
 use Validator;
 use Session;
 
@@ -56,10 +54,10 @@ class RolesController extends Controller
 
     public function edit($roles_id)
     {
-        if (is_null($roles_id) || !($roles = Roles::find($roles_id))) {
-            return redirect()->back();
-        }
         $roles = Roles::find($roles_id);
+        if (!$roles) {
+            return redirect('admin/roles')->with('error_message', 'Role not found.');
+        }
         return view('admin.roles.edit')->with(compact('roles'));
     }
 
