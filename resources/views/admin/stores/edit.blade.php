@@ -127,19 +127,4 @@
 
 </div>
 
-<script>
-$('.form').on('submit', function (e) {
-    e.preventDefault();
-    var form = $(this);
-    $.ajax({
-        url: form.attr('action'),
-        type: 'POST',
-        data: form.serialize(),
-        success: function (res) { toastr.success(res.message); },
-        error: function (xhr) {
-            toastr.error(xhr.responseJSON ? xhr.responseJSON.message : 'An error occurred.');
-        }
-    });
-});
-</script>
 @endsection

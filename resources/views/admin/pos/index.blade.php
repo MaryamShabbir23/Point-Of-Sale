@@ -98,8 +98,33 @@
                                     <td class="text-right font-weight-bold" id="summary-subtotal">PKR 0.00</td>
                                 </tr>
                                 <tr>
-                                    <td class="text-muted">Tax</td>
-                                    <td class="text-right font-weight-bold">PKR 0.00</td>
+                                    <td colspan="2" class="py-1">
+                                        <div class="input-group input-group-sm">
+                                            <select id="discount-type" class="form-control" style="max-width:100px;">
+                                                <option value="fixed">PKR</option>
+                                                <option value="percent">%</option>
+                                            </select>
+                                            <input type="number" id="discount-value" class="form-control"
+                                                   placeholder="Discount" min="0" step="0.01"
+                                                   style="max-width:120px;">
+                                            <div class="input-group-append">
+                                                <button class="btn btn-outline-secondary btn-sm" id="clear-discount" title="Clear">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">Max discount: PKR 200.00</small>
+                                    </td>
+                                </tr>
+                                <tr id="discount-row" style="display:none;">
+                                    <td class="text-danger">Discount</td>
+                                    <td class="text-right font-weight-bold text-danger" id="summary-discount">- PKR 0.00</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">
+                                        Tax
+                                    </td>
+                                    <td class="text-right font-weight-bold" id="summary-tax">PKR 0.00</td>
                                 </tr>
                                 <tr class="border-top">
                                     <td><strong style="font-size:1.1em;">Total</strong></td>
@@ -140,6 +165,18 @@
                     <tr>
                         <td class="text-muted">Items</td>
                         <td class="text-right font-weight-bold" id="modal-items-count">0</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted">Subtotal</td>
+                        <td class="text-right" id="modal-subtotal">PKR 0.00</td>
+                    </tr>
+                    <tr id="modal-discount-row" style="display:none;">
+                        <td class="text-danger">Discount</td>
+                        <td class="text-right text-danger font-weight-bold" id="modal-discount">- PKR 0.00</td>
+                    </tr>
+                    <tr id="modal-tax-row" style="display:none;">
+                        <td class="text-muted">Tax</td>
+                        <td class="text-right" id="modal-tax">PKR 0.00</td>
                     </tr>
                     <tr class="border-top">
                         <td><strong>Total Amount</strong></td>
@@ -194,4 +231,8 @@
     cursor: not-allowed;
 }
 </style>
+<script>
+window.posTaxRate      = {{ $taxRate }};
+window.posTaxInclusive = {{ $taxInclusive ? 'true' : 'false' }};
+</script>
 @endsection

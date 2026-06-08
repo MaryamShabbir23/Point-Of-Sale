@@ -101,7 +101,10 @@
     @endif
   </div>
 
-  <a class="btn-license" href="{{ url('admin/login') }}">
+  <a class="btn-license" href="{{ url('admin/license') }}" style="background:#2ecc71; margin-right:10px;">
+    <i class="fas fa-shield-alt"></i> &nbsp;Manage License
+  </a>
+  <a class="btn-license" href="{{ url('admin/login') }}" style="background:#e74c3c;">
     <i class="fas fa-sign-in-alt"></i> &nbsp;Back to Login
   </a>
 </div>

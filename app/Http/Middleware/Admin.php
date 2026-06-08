@@ -20,7 +20,7 @@ class Admin
         $admin = Auth::guard('admin')->user();
 
         // Regular admins: log out if their store has been deactivated
-        if ($admin->id !== 1 && $admin->store_id) {
+        if (!$admin->is_super_admin && $admin->store_id) {
             $store = Store::find($admin->store_id);
             if (!$store || !$store->is_active) {
                 Auth::guard('admin')->logout();
@@ -29,7 +29,7 @@ class Admin
         }
 
         // Super admin: clear selected store from session if it was deactivated
-        if ($admin->id === 1) {
+        if ($admin->is_super_admin) {
             $selectedId = Session::get('selected_store_id');
             if ($selectedId) {
                 $selected = Store::find($selectedId);

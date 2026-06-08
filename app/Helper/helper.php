@@ -4,56 +4,47 @@ use Illuminate\Support\Facades\Session;
 
 /**
  * Returns the store_id to scope queries against.
- * Super admin (id=1) uses the session-selected store (null = all stores).
+ * Super admins use the session-selected store (null = all stores).
  * Regular admins are always scoped to their own store.
  */
 function currentStoreId(): ?int
 {
-    if (Auth::guard('admin')->id() == 1) {
+    $admin = Auth::guard('admin')->user();
+    if (!$admin) return null;
+
+    if ($admin->is_super_admin) {
         $id = Session::get('selected_store_id');
         return $id ? (int) $id : null;
     }
-    $storeId = Auth::guard('admin')->user()->store_id ?? null;
-    return $storeId ? (int) $storeId : null;
+
+    return $admin->store_id ? (int) $admin->store_id : null;
 }
 
-function validationErrorsToString($errArray) {
-    $valArr = array();
-    foreach ($errArray->toArray() as $key => $value) { 
-        $errStr = ucfirst(str_replace('_',' ',$key)).': '.$value[0];
-        array_push($valArr, $errStr);
-    }
-    if(!empty($valArr)){
-        $errStrFinal = implode('<br>', $valArr);
-    }
-    return $errStrFinal;
-}
-
-function getModulePermission($sectionId,$module_permission = 'read')
+function validationErrorsToString($errArray): string
 {
-    $isAdminSuperAdmin = (Auth::guard('admin')->id() == 1);
-
-   
-    // If super admin, return true for all modules
-    if ($isAdminSuperAdmin) {
-        return true;
+    $valArr = [];
+    foreach ($errArray->toArray() as $key => $value) {
+        $valArr[] = ucfirst(str_replace('_', ' ', $key)) . ': ' . $value[0];
     }
+    return implode('<br>', $valArr);
+}
+
+function getModulePermission(int $sectionId, string $module_permission = 'read'): bool
+{
+    $admin = Auth::guard('admin')->user();
+    if (!$admin) return false;
+
+    if ($admin->is_super_admin) return true;
 
     $permission = Session::get('admin_permissions');
 
-    if ($module_permission == 'read') {
-       
-        if (isset($permission[$sectionId]) && ($permission[$sectionId] == 1 || $permission[$sectionId] == 2)) {
-           
-          return true;
-        }
+    if ($module_permission === 'read') {
+        return isset($permission[$sectionId]) && in_array($permission[$sectionId], [1, 2]);
     }
-    if($module_permission == 'write'){
-      
-        if(isset($permission[$sectionId]) && $permission[$sectionId] == 2){
-           
-            return true;
-        }
+
+    if ($module_permission === 'write') {
+        return isset($permission[$sectionId]) && $permission[$sectionId] == 2;
     }
+
     return false;
 }
